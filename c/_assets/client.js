@@ -12,6 +12,7 @@
 
   let D = null;                 // 복호화된 데이터
   let calAnchor = new Date();   // 달력 기준월(부팅 시 일정이 있는 달로 맞춘다)
+  let calSel = '';              // 달력에서 고른 날짜(비어 있으면 defaultDay 로 정한다)
   let calListOpen = false;      // 달력 아래 'n월 일정' 목록 펼침(기본 접힘)
   let dlvFilter = '';           // 작업물 카테고리 필터
   let reqOpen = false;          // 요청사항 전체 펼침
@@ -391,7 +392,38 @@
 
   function schedBody() { return schedCal(); }
 
+  // 처음 고를 날짜: 보이는 달에 오늘이 있으면 오늘, 아니면 그 달의 첫 일정(없으면 1일)
+  function defaultDay() {
+    const mk = ymd(calAnchor).slice(0, 7);
+    const tk = ymd(today());
+    if (tk.slice(0, 7) === mk) return tk;
+    const r = scheduleRows().find(x => String(x.end_date).slice(0, 7) === mk);
+    return r ? String(r.end_date).slice(0, 10) : mk + '-01';
+  }
+
+  // 고른 날짜의 일정 — 휴대폰에서도 항목명·단계명을 바로 읽을 수 있게
+  function dayPanel(rows) {
+    const isToday = calSel === ymd(today());
+    const next = rows.length ? null
+      : scheduleRows().find(r => String(r.end_date).slice(0, 10) > calSel && r.status !== '종료');
+    return `
+      <div class="cal-day" aria-live="polite">
+        <div class="cal-day-t">${isToday ? '<em>오늘</em>' : ''}${esc(fmtDate(calSel))}${HOLIDAYS[calSel] ? `<span class="hol">${esc(HOLIDAYS[calSel])}</span>` : ''}${rows.length ? `<span>${rows.length}건</span>` : ''}</div>
+        ${rows.map(r => `
+          <div class="cal-di ${stCls(r.status)}">
+            <div class="cal-di-m">
+              <span class="cal-di-s">${esc(r.service)}</span>
+              <span class="cal-di-n">${r.milestone ? '⭐ ' : ''}${esc(r.name)}</span>
+            </div>
+            ${badge(r.status)}
+          </div>`).join('')}
+        ${rows.length ? '' : `<p class="cal-day-none">${isToday ? '오늘은' : '이날은'} 일정이 없습니다.</p>`}
+        ${next ? `<button class="cal-next" data-day="${esc(String(next.end_date).slice(0, 10))}">다음 일정 <b>${esc(fmtDate(next.end_date))}</b> ${esc(next.service)} · ${esc(next.name)}</button>` : ''}
+      </div>`;
+  }
+
   function schedCal() {
+    if (!calSel) calSel = defaultDay();
     const y = calAnchor.getFullYear(), mo = calAnchor.getMonth();
     const first = new Date(y, mo, 1);
     const start = new Date(y, mo, 1 - first.getDay());
@@ -407,8 +439,9 @@
       const items = map[k] || [];
       const hol = HOLIDAYS[k];
       cells += `
-        <div class="cal-c ${out ? 'out' : ''} ${k === tk ? 'today' : ''} ${d.getDay() === 0 || hol ? 'sun' : ''} ${d.getDay() === 6 ? 'sat' : ''}">
-          <div class="cal-n">${d.getDate()}${hol ? `<span class="cal-hol">${esc(hol)}</span>` : ''}</div>
+        <div role="button" tabindex="0" data-day="${k}" aria-pressed="${k === calSel}" aria-label="${esc(fmtDate(k))} 일정 ${items.length}건"
+          class="cal-c ${out ? 'out' : ''} ${k === tk ? 'today' : ''} ${k === calSel ? 'sel' : ''} ${d.getDay() === 0 || hol ? 'sun' : ''} ${d.getDay() === 6 ? 'sat' : ''}">
+          <div class="cal-n"><i>${d.getDate()}</i>${hol ? `<span class="cal-hol">${esc(hol)}</span>` : ''}</div>
           ${items.map(r => `<div class="cal-i ${stCls(r.status)}" title="${esc(r.service)} · ${esc(r.name)}">${r.service ? `<span class="cal-i-s">${esc(r.service)}</span>` : ''}<span class="cal-i-n">${r.milestone ? '⭐' : ''}${esc(r.name)}</span></div>`).join('')}
         </div>`;
     }
@@ -424,6 +457,7 @@
       </div>
       <div class="cal-dow">${DOW.map((d, i) => `<span class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}</span>`).join('')}</div>
       <div class="cal">${cells}</div>
+      ${dayPanel(map[calSel] || [])}
       <details class="cal-list" ${calListOpen ? 'open' : ''}>
         <summary class="cal-list-t">${mo + 1}월 일정 ${monthRows.length}건<span class="cal-list-tg"></span></summary>
         ${monthRows.length ? monthRows.map(r => `
@@ -532,9 +566,26 @@
     if (list) list.addEventListener('toggle', () => { calListOpen = list.open; });
     document.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => {
       calAnchor = new Date(calAnchor.getFullYear(), calAnchor.getMonth() + Number(b.dataset.cal), 1);
+      calSel = '';
       document.getElementById('sch-body').innerHTML = schedBody();
       bindSched();
     }));
+    // 날짜 선택(앞뒤 달 날짜를 누르면 그 달로 넘어간다)
+    document.querySelectorAll('#sch-body [data-day]').forEach(b => {
+      const pick = () => {
+        calSel = b.dataset.day;
+        const d = parseYmd(calSel);
+        calAnchor = new Date(d.getFullYear(), d.getMonth(), 1);
+        document.getElementById('sch-body').innerHTML = schedBody();
+        bindSched();
+        const cell = document.querySelector('.cal-c.sel');
+        if (cell) cell.focus({ preventScroll: true });
+      };
+      b.addEventListener('click', pick);
+      if (b.tagName !== 'BUTTON') b.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); }
+      });
+    });
   }
 
   boot();

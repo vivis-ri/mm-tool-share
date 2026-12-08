@@ -241,6 +241,30 @@ ul { list-style: none; }
 .cal-i.late { color: var(--st-late); background: var(--st-late-bg); }
 .cal-i.pause { color: var(--st-pause); background: var(--st-pause-bg); }
 
+/* 날짜 선택 + 그날 일정 */
+.cal-c { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-c:hover { border-color: var(--line-strong); }
+.cal-c.today:hover { border-color: var(--orange); }
+.cal-c:focus { outline: none; }
+.cal-c:focus-visible { outline: 2px solid var(--orange); outline-offset: 1px; }
+.cal-n i { font-style: normal; min-width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 6px; }
+.cal-c.sel .cal-n i { color: #fff; background: var(--ink); }
+.cal-c.sel.today .cal-n i { background: var(--orange); }
+.cal-c.sel:not(.today) { border-color: var(--ink); background: var(--surface); }
+.cal-day { margin-top: 12px; padding: 13px 14px 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; }
+.cal-day-t { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; padding-bottom: 7px; }
+.cal-day-t em { font-style: normal; font-size: 11px; color: #fff; background: var(--orange); border-radius: 6px; padding: 2px 7px; }
+.cal-day-t span { font-size: 12px; font-weight: 700; color: var(--ink-45); }
+.cal-day-t .hol { color: var(--st-late); }
+.cal-di { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.cal-di-m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cal-di-s { font-size: 12px; color: var(--ink-45); font-weight: 600; }
+.cal-di-n { font-size: 14px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.cal-di.done .cal-di-n { color: var(--ink-45); }
+.cal-day-none { font-size: 13px; color: var(--ink-45); padding-bottom: 8px; }
+.cal-next { display: block; width: 100%; min-height: 44px; text-align: left; font-size: 12.5px; color: var(--ink-70); border-top: 1px solid var(--line); padding: 8px 0; word-break: keep-all; }
+.cal-next b { color: var(--orange-deep); }
+
 /* 달력 아래 그 달 일정 목록 (좁은 화면에서 칸 글자가 잘리는 걸 보완) */
 .cal-list { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
 .cal-list-t {
@@ -261,7 +285,7 @@ ul { list-style: none; }
 .cal-li-n { font-size: 13.5px; font-weight: 600; flex: 1; min-width: 90px; }
 .cal-li-s { font-size: 11.5px; color: var(--ink-45); }
 
-/* 좁은 화면: 달력 칸의 일정은 색점으로만 (이름은 아래 목록에서 읽는다) */
+/* 좁은 화면: 달력 칸의 일정은 색점으로만 (날짜를 누르면 아래에 이름이 나온다) */
 @media (max-width: 619px) {
   .cal-c { min-height: 52px; }
   .cal-i {
