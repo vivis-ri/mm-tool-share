@@ -12,6 +12,7 @@
 
   let D = null;                 // 복호화된 데이터
   let calAnchor = new Date();   // 달력 기준월(부팅 시 일정이 있는 달로 맞춘다)
+  let calListOpen = false;      // 달력 아래 'n월 일정' 목록 펼침(기본 접힘)
   let dlvFilter = '';           // 작업물 카테고리 필터
   let reqOpen = false;          // 요청사항 전체 펼침
   let reqTab = 'todo';          // 요청사항 탭(접수 전 / 접수 완료)
@@ -408,10 +409,10 @@
       cells += `
         <div class="cal-c ${out ? 'out' : ''} ${k === tk ? 'today' : ''} ${d.getDay() === 0 || hol ? 'sun' : ''} ${d.getDay() === 6 ? 'sat' : ''}">
           <div class="cal-n">${d.getDate()}${hol ? `<span class="cal-hol">${esc(hol)}</span>` : ''}</div>
-          ${items.map(r => `<div class="cal-i ${stCls(r.status)}" title="${esc(r.service)} · ${esc(r.name)}">${r.milestone ? '⭐' : ''}${esc(r.name)}</div>`).join('')}
+          ${items.map(r => `<div class="cal-i ${stCls(r.status)}" title="${esc(r.service)} · ${esc(r.name)}">${r.service ? `<span class="cal-i-s">${esc(r.service)}</span>` : ''}<span class="cal-i-n">${r.milestone ? '⭐' : ''}${esc(r.name)}</span></div>`).join('')}
         </div>`;
     }
-    // 좁은 화면에서는 칸 안의 글자가 잘리므로, 그 달 일정을 아래에 목록으로 함께 보여준다.
+    // 좁은 화면에서는 칸 안에 글자를 못 넣으므로, 그 달 일정을 아래 목록(눌러서 펼침)으로 볼 수 있게 한다.
     const mk = `${y}-${pad(mo + 1)}`;
     const monthRows = scheduleRows().filter(r => String(r.end_date).slice(0, 7) === mk);
 
@@ -423,8 +424,8 @@
       </div>
       <div class="cal-dow">${DOW.map((d, i) => `<span class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${d}</span>`).join('')}</div>
       <div class="cal">${cells}</div>
-      <div class="cal-list">
-        <div class="cal-list-t">${mo + 1}월 일정 ${monthRows.length}건</div>
+      <details class="cal-list" ${calListOpen ? 'open' : ''}>
+        <summary class="cal-list-t">${mo + 1}월 일정 ${monthRows.length}건<span class="cal-list-tg"></span></summary>
         ${monthRows.length ? monthRows.map(r => `
           <div class="cal-li ${r.status === '종료' ? 'done' : ''}">
             <b>${esc(fmtShort(r.end_date))}</b>
@@ -433,7 +434,7 @@
             ${badge(r.status)}
           </div>`).join('')
           : `<p class="none">이 달에는 일정이 없습니다.</p>`}
-      </div>`;
+      </details>`;
   }
 
   // ---------- 7. 작업물 전달 기록 ----------
@@ -526,6 +527,9 @@
   }
 
   function bindSched() {
+    // 펼친 상태는 달을 넘겨도 유지
+    const list = document.querySelector('.cal-list');
+    if (list) list.addEventListener('toggle', () => { calListOpen = list.open; });
     document.querySelectorAll('[data-cal]').forEach(b => b.addEventListener('click', () => {
       calAnchor = new Date(calAnchor.getFullYear(), calAnchor.getMonth() + Number(b.dataset.cal), 1);
       document.getElementById('sch-body').innerHTML = schedBody();
