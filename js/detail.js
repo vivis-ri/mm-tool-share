@@ -473,6 +473,26 @@ window.Detail = (function () {
   }
 
   // ---------- 항목 추가(템플릿 자동 세팅) ----------
+  const PICK_MAX = 50;
+  const pickQty = (row) => Number(row.querySelector('.pick-qty output').textContent) || 1;
+
+  // 기타 항목 입력칸 한 벌(여러 벌 추가 가능)
+  const customItemHTML = (cat = '기타') => `
+    <div class="cs-item">
+      <div class="cs-item-head"><b></b><button class="icon-btn" type="button" data-cs-del title="이 항목 빼기" aria-label="이 항목 빼기">✕</button></div>
+      <div class="grid-2">
+        <div class="field"><label>항목명 *</label><input class="input" data-cs="name" placeholder="예: 박람회 부스 디자인"></div>
+        <div class="field"><label>분류</label><input class="input" data-cs="cat" list="cs-cat-list" placeholder="고르거나 새로 입력" value="${esc(cat)}"></div>
+      </div>
+      <div class="field"><label>금액 (원, VAT 포함)</label><input class="input" data-cs="amt" type="number" min="0" placeholder="0"><span class="help-text" data-cs="amt-t"></span></div>
+      <div class="field"><label>단계 <span class="muted">(쉼표나 → 로 구분, 비워두면 나중에 추가)</span></label>
+        <input class="input" data-cs="steps" placeholder="예: 기획, 시안, 수정, 납품"></div>
+      <div class="chk-row">
+        <label class="chk"><input type="checkbox" data-cs="vis" checked><span>👁 클라이언트에게 공개</span></label>
+        <label class="chk"><input type="checkbox" data-cs="save"><span>설정의 서비스 항목에도 저장 <em>다음에 목록에서 고를 수 있어요</em></span></label>
+      </div>
+    </div>`;
+
   async function addServices(root, c, back, presetQid) {
     const templates = UI.sortServiceTemplates(await DB.list('service_templates'));
     const companyServices = await DB.list('services', { company_id: c.id });
@@ -511,7 +531,7 @@ window.Detail = (function () {
             <input class="input" id="aq-memo" placeholder="예: 추가 촬영 건">
           </div>
         </div>
-        <p class="muted" style="margin:4px 0 14px">선택한 항목이 추가되고, 각 항목의 <b>프로세스 단계와 기본 금액이 자동으로 복사</b>됩니다.</p>
+        <p class="muted" style="margin:4px 0 14px">선택한 항목이 추가되고, 각 항목의 <b>프로세스 단계와 기본 금액이 자동으로 복사</b>됩니다. 같은 항목이 여러 개면 고른 뒤 <b>수량</b>을 늘리세요.</p>
         ${templates.length ? '' : '<p class="muted" style="margin-bottom:12px">설정에 등록된 서비스 항목이 없어요. 아래 <b>기타 항목</b>으로 직접 만들 수 있어요.</p>'}
         ${Object.keys(groups).map(cat => `
           <div class="pick-cat">${esc(cat)}</div>
@@ -523,6 +543,11 @@ window.Detail = (function () {
                 <span class="pick-name">${esc(t.name)}</span>
                 <span class="pick-amt">${UI.moneyVatText(t.default_amount)}</span>
                 ${addedCount ? `<span class="pick-tag">기존 ${addedCount}개</span>` : ''}
+                <span class="pick-qty" role="group" aria-label="${esc(t.name)} 수량">
+                  <button type="button" data-qty="-1" aria-label="수량 줄이기">−</button>
+                  <output>1</output>
+                  <button type="button" data-qty="1" aria-label="수량 늘리기">＋</button>
+                </span>
               </label>`;
             }).join('')}
           </div>`).join('')}
@@ -530,26 +555,29 @@ window.Detail = (function () {
         <details class="custom-svc" id="cs-box" ${templates.length ? '' : 'open'}>
           <summary><span class="cs-plus">＋</span> 기타 항목 직접 만들기 <span class="muted">목록에 없는 일회성 항목</span></summary>
           <div class="cs-body">
-            <div class="grid-2">
-              <div class="field"><label>항목명 *</label><input class="input" id="cs-name" placeholder="예: 박람회 부스 디자인"></div>
-              <div class="field"><label>분류</label>
-                <input class="input" id="cs-cat" list="cs-cat-list" placeholder="고르거나 새로 입력" value="기타">
-                <datalist id="cs-cat-list">${categories.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist></div>
-            </div>
-            <div class="field"><label>금액 (원, VAT 포함)</label><input class="input" id="cs-amt" type="number" min="0" placeholder="0"><span class="help-text" id="cs-amt-t"></span></div>
-            <div class="field"><label>단계 <span class="muted">(쉼표나 → 로 구분, 비워두면 나중에 추가)</span></label>
-              <input class="input" id="cs-steps" placeholder="예: 기획, 시안, 수정, 납품"></div>
-            <div class="chk-row">
-              <label class="chk"><input type="checkbox" id="cs-vis" checked><span>👁 클라이언트에게 공개</span></label>
-              <label class="chk"><input type="checkbox" id="cs-save"><span>설정의 서비스 항목에도 저장 <em>다음에 목록에서 고를 수 있어요</em></span></label>
-            </div>
+            <datalist id="cs-cat-list">${categories.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>
+            <div id="cs-list">${customItemHTML()}</div>
+            <button class="btn ghost cs-more" type="button" id="cs-more">＋ 기타 항목 하나 더</button>
           </div>
         </details>`,
       saveLabel: '선택 항목 추가',
       onSave: async (m) => {
-        const picked = [...m.querySelectorAll('.tpl-pick input:checked')].map(i => i.value);
-        const csName = m.querySelector('#cs-name').value.trim();
-        if (!picked.length && !csName) { toast('추가할 항목을 고르거나 기타 항목 이름을 입력하세요'); return false; }
+        // 수량만큼 같은 항목을 반복해서 담는다(각각 따로 일정·상태를 관리)
+        const picked = [...m.querySelectorAll('.tpl-pick input:checked')]
+          .flatMap(i => Array(pickQty(i.closest('.pick-row'))).fill(i.value));
+        const customs = [...m.querySelectorAll('.cs-item')].map(el => {
+          const f = (k) => el.querySelector(`[data-cs="${k}"]`);
+          return {
+            nameEl: f('name'), name: f('name').value.trim(), cat: f('cat').value.trim() || '기타',
+            amt: Number(f('amt').value) || 0, vis: f('vis').checked, save: f('save').checked,
+            steps: f('steps').value.split(/[,，→>\n]+/).map(x => x.trim()).filter(Boolean)
+          };
+        });
+        // 이름 없이 금액·단계만 적은 칸은 조용히 버리지 않고 알려준다
+        const noName = customs.find(x => !x.name && (x.amt || x.steps.length));
+        if (noName) { toast('기타 항목의 이름을 입력하세요'); m.querySelector('#cs-box').open = true; noName.nameEl.focus(); return false; }
+        const customPicked = customs.filter(x => x.name);
+        if (!picked.length && !customPicked.length) { toast('추가할 항목을 고르거나 기타 항목 이름을 입력하세요'); return false; }
 
         // 견적 차수 정하기
         let qid = m.querySelector('#aq-quote').value;
@@ -586,16 +614,14 @@ window.Detail = (function () {
         }
 
         // 기타 항목(직접 입력)
-        if (csName) {
-          const cat = m.querySelector('#cs-cat').value.trim() || '기타';
-          const amt = Number(m.querySelector('#cs-amt').value) || 0;
-          const stepNames = m.querySelector('#cs-steps').value.split(/[,，→>\n]+/).map(x => x.trim()).filter(Boolean);
+        let tplOrder = templates.reduce((n, t) => Math.max(n, Number(t.sort_order) || 0), 0);
+        for (const { name: csName, cat, amt, vis, save, steps: stepNames } of customPicked) {
           let templateId = null;
-          if (m.querySelector('#cs-save').checked) {
-            const maxOrder = templates.reduce((n, t) => Math.max(n, Number(t.sort_order) || 0), 0);
+          if (save) {
+            tplOrder++;
             const t = await DB.insert('service_templates', {
               name: csName, category: cat, default_amount: amt,
-              request_set_ids: [], delivery_set_ids: [], sort_order: maxOrder + 1
+              request_set_ids: [], delivery_set_ids: [], sort_order: tplOrder
             });
             templateId = t.id;
             for (let i = 0; i < stepNames.length; i++) {
@@ -605,7 +631,7 @@ window.Detail = (function () {
           order++;
           const svc = await DB.insert('services', {
             company_id: c.id, template_id: templateId, name: csName, category: cat, custom: true,
-            amount: amt, status: '예정', client_visible: m.querySelector('#cs-vis').checked, sort_order: order, quote_id: qid
+            amount: amt, status: '예정', client_visible: vis, sort_order: order, quote_id: qid
           });
           for (let i = 0; i < stepNames.length; i++) {
             await DB.insert('processes', {
@@ -618,7 +644,7 @@ window.Detail = (function () {
 
         await syncCompanyQuote(c.id);
         await syncCompanyStatus(c.id);
-        const total = picked.length + (csName ? 1 : 0);
+        const total = picked.length + customPicked.length;
         toast(`${total}개 항목을 세팅했습니다`
           + (docsAdded ? ` · 요청사항 ${docsAdded}건` : '')
           + (dlvAdded ? ` · 작업물 ${dlvAdded}단계` : ''));
@@ -635,8 +661,55 @@ window.Detail = (function () {
       mEl.querySelector('#aq-new-fields').hidden = !isNew;
       mEl.querySelector('#aq-new-memo').hidden = !isNew;
     });
-    const amt = mEl.querySelector('#cs-amt');
-    amt.addEventListener('input', () => { mEl.querySelector('#cs-amt-t').textContent = amt.value ? UI.moneyVatText(Number(amt.value)) : ''; });
+    // 항목별 수량: 1개에서 더 줄이면 선택 해제
+    const syncPickCount = () => {
+      const n = [...mEl.querySelectorAll('.tpl-pick input:checked')].reduce((sum, i) => sum + pickQty(i.closest('.pick-row')), 0)
+        + [...mEl.querySelectorAll('[data-cs="name"]')].filter(i => i.value.trim()).length;
+      mEl.querySelector('[data-save]').textContent = n ? `${n}개 항목 추가` : '선택 항목 추가';
+    };
+    mEl.querySelectorAll('.pick-row').forEach(row => {
+      const chk = row.querySelector('input');
+      const out = row.querySelector('.pick-qty output');
+      chk.addEventListener('change', () => { if (!chk.checked) out.textContent = '1'; syncPickCount(); });
+      row.querySelector('.pick-qty').addEventListener('click', (e) => {
+        e.preventDefault();   // 라벨 안이라 체크가 같이 풀리는 것 방지
+        const btn = e.target.closest('[data-qty]');
+        if (!btn) return;
+        const next = pickQty(row) + Number(btn.dataset.qty);
+        if (next < 1) { chk.checked = false; chk.focus(); }
+        out.textContent = String(Math.min(PICK_MAX, Math.max(1, next)));
+        syncPickCount();
+      });
+    });
+    // 기타 항목: 칸 추가·빼기, 금액 한글 표기
+    const csList = mEl.querySelector('#cs-list');
+    const syncCustom = () => {
+      const items = [...csList.children];
+      csList.classList.toggle('multi', items.length > 1);
+      items.forEach((el, i) => { el.querySelector('.cs-item-head b').textContent = `기타 항목 ${i + 1}`; });
+      syncPickCount();
+    };
+    csList.addEventListener('input', (e) => {
+      if (e.target.dataset.cs === 'amt') {
+        e.target.closest('.cs-item').querySelector('[data-cs="amt-t"]').textContent = e.target.value ? UI.moneyVatText(Number(e.target.value)) : '';
+      }
+      syncPickCount();
+    });
+    csList.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-cs-del]');
+      if (!del || csList.children.length < 2) return;
+      del.closest('.cs-item').remove();
+      syncCustom();
+      csList.lastElementChild.querySelector('[data-cs="name"]').focus();
+    });
+    mEl.querySelector('#cs-more').addEventListener('click', () => {
+      // 분류는 바로 위 칸과 같게 시작
+      csList.insertAdjacentHTML('beforeend', customItemHTML(csList.lastElementChild.querySelector('[data-cs="cat"]').value));
+      syncCustom();
+      const added = csList.lastElementChild;
+      added.querySelector('[data-cs="name"]').focus();
+      added.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   function editQuote(root, c, back, qid) {

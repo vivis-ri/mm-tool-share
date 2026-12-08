@@ -104,6 +104,12 @@ body.readonly .stage-card:hover { transform: none; box-shadow: none; }
 .pick-name { flex: 1; font-weight: 600; font-size: 14.5px; }
 .pick-amt { font-size: 13px; color: var(--ink-45); font-weight: 600; }
 .pick-tag { font-size: 11px; font-weight: 600; color: var(--orange-deep); background: var(--orange-soft); padding: 2px 8px; border-radius: 6px; }
+.pick-row:has(input:checked) { border-color: var(--orange); background: var(--orange-soft); }
+.pick-qty { display: none; align-items: center; flex-shrink: 0; margin: -4px -4px -4px 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; cursor: default; }
+.pick-row:has(input:checked) .pick-qty { display: inline-flex; }
+.pick-qty button { width: 30px; height: 28px; font-size: 14px; font-weight: 700; color: var(--ink-70); border-radius: 7px; }
+.pick-qty button:hover { color: var(--orange-deep); background: var(--orange-soft); }
+.pick-qty output { min-width: 24px; text-align: center; font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 720px) {
   .d-info { grid-template-columns: repeat(2, 1fr); }
@@ -306,6 +312,10 @@ body.readonly .stage-card:hover .stage-idx .si-g { display: none; }
 .custom-svc summary .muted { font-weight: 500; font-size: 12px; }
 .cs-plus { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--orange-soft); color: var(--orange-deep); font-weight: 800; }
 .cs-body { padding: 0 14px 14px; }
+.cs-item-head { display: none; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 13px; color: var(--orange-deep); }
+.multi .cs-item-head { display: flex; }
+.cs-item + .cs-item { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-strong); }
+.cs-body .btn.cs-more { width: 100%; margin-top: 14px; justify-content: center; border: 1px dashed var(--line-strong); }
 .eq-danger { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; }
 
 @media (max-width: 720px) {
@@ -313,6 +323,10 @@ body.readonly .stage-card:hover .stage-idx .si-g { display: none; }
   .q-pick { grid-template-columns: 1fr; }
   .q-body, .ord-list { padding-left: 8px; margin-left: 4px; }
   .q-memo { max-width: 100%; }
+  .pick-row { flex-wrap: wrap; gap: 8px 10px; }
+  .pick-name { min-width: 55%; }
+  .pick-qty { margin-left: auto; }
+  .pick-qty button { width: 38px; height: 36px; }
   .ord-amt { display: none; }
   .ord-steps { padding-left: 14px; }
 }
